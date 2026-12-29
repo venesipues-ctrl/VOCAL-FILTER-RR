@@ -1,0 +1,33 @@
+name: Build VST3
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: VocalFilterRR-VST3-Windows-x64
+          path: build/VocalFilterRR_artefacts/Release/VST3/
+          if-no-files-found: error
+
+      - name: Validate with pluginval
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          $vst = "build/VocalFilterRR_artefacts/Release/VST3/VocalFilterRR.vst3"
+          $p = Start-Process pluginval/pluginval.exe -ArgumentList "--strictness-level","5","--validate",$vst -Wait -PassThru -NoNewWindow
+          exit $p.ExitCode
